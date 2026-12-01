@@ -1,0 +1,40 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 31
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-31" "build-tools;31.0.0"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Apply auto-connect patch
+        run: |
+          base64 -d > /tmp/socksdroid.patch <<'B64'
+LS0tIGEvYXBwL3NyYy9tYWluL2phdmEvbmV0L3R5cGVibG9nL3NvY2tzL1Byb2ZpbGVGcmFnbWVudC5qYXZhCisrKyBiL2FwcC9zcmMvbWFpbi9qYXZhL25ldC90eXBlYmxvZy9zb2Nrcy9Qcm9maWxlRnJhZ21lbnQuamF2YQpAQCAtOTQsNiArOTQsMjggQEAKICAgICAgICAgbVN3aXRjaC5zZXRPbkNoZWNrZWRDaGFuZ2VMaXN0ZW5lcih0aGlzKTsKICAgICAgICAgbVN3aXRjaC5wb3N0RGVsYXllZChtU3RhdGVSdW5uYWJsZSwgMTAwMCk7CiAgICAgICAgIGNoZWNrU3RhdGUoKTsKKworICAgICAgICBpZiAobVByb2ZpbGUuYXV0b0Nvbm5lY3QoKSkgeworICAgICAgICAgICAgbVN3aXRjaC5wb3N0RGVsYXllZCgoKSAtPiB7CisgICAgICAgICAgICAgICAgaWYgKCFtUnVubmluZyAmJiAhbVN0YXJ0aW5nKSB7CisgICAgICAgICAgICAgICAgICAgIHN0YXJ0VnBuKCk7CisgICAgICAgICAgICAgICAgfQorICAgICAgICAgICAgfSwgODAwKTsKKyAgICAgICAgfQorICAgIH0KKworICAgIEBPdmVycmlkZQorICAgIHB1YmxpYyB2b2lkIG9uUmVzdW1lKCkgeworICAgICAgICBzdXBlci5vblJlc3VtZSgpOworCisgICAgICAgIGlmIChtU3dpdGNoICE9IG51bGwgJiYgbVByb2ZpbGUgIT0gbnVsbAorICAgICAgICAgICAgICAgICYmIG1Qcm9maWxlLmF1dG9Db25uZWN0KCkgJiYgIW1SdW5uaW5nICYmICFtU3RhcnRpbmcpIHsKKyAgICAgICAgICAgIG1Td2l0Y2gucG9zdERlbGF5ZWQoKCkgLT4geworICAgICAgICAgICAgICAgIGlmICghbVJ1bm5pbmcgJiYgIW1TdGFydGluZykgeworICAgICAgICAgICAgICAgICAgICBzdGFydFZwbigpOworICAgICAgICAgICAgICAgIH0KKyAgICAgICAgICAgIH0sIDgwMCk7CisgICAgICAgIH0KICAgICB9CiAKICAgICBAT3ZlcnJpZGUKLS0tIGEvYXBwL3NyYy9tYWluL2phdmEvbmV0L3R5cGVibG9nL3NvY2tzL1NvY2tzVnBuU2VydmljZS5qYXZhCisrKyBiL2FwcC9zcmMvbWFpbi9qYXZhL25ldC90eXBlYmxvZy9zb2Nrcy9Tb2Nrc1ZwblNlcnZpY2UuamF2YQpAQCAtMTIsNiArMTIsOCBAQAogaW1wb3J0IGFuZHJvaWQudGV4dC5UZXh0VXRpbHM7CiBpbXBvcnQgYW5kcm9pZC51dGlsLkxvZzsKIAoraW1wb3J0IG5ldC50eXBlYmxvZy5zb2Nrcy51dGlsLlByb2ZpbGU7CitpbXBvcnQgbmV0LnR5cGVibG9nLnNvY2tzLnV0aWwuUHJvZmlsZU1hbmFnZXI7CiBpbXBvcnQgbmV0LnR5cGVibG9nLnNvY2tzLnV0aWwuUm91dGVzOwogaW1wb3J0IG5ldC50eXBlYmxvZy5zb2Nrcy51dGlsLlV0aWxpdHk7CiAKQEAgLTQ4LDYgKzUwLDEwIEBACiAgICAgICAgIH0KIAogICAgICAgICBpZiAoaW50ZW50ID09IG51bGwpIHsKKyAgICAgICAgICAgIFByb2ZpbGUgcCA9IG5ldyBQcm9maWxlTWFuYWdlcih0aGlzKS5nZXREZWZhdWx0KCk7CisgICAgICAgICAgICBpZiAocCAhPSBudWxsICYmIHAuYXV0b0Nvbm5lY3QoKSAmJiBWcG5TZXJ2aWNlLnByZXBhcmUodGhpcykgPT0gbnVsbCkgeworICAgICAgICAgICAgICAgIFV0aWxpdHkuc3RhcnRWcG4odGhpcywgcCk7CisgICAgICAgICAgICB9CiAgICAgICAgICAgICByZXR1cm4gU1RBUlRfU1RJQ0tZOwogICAgICAgICB9CiAK
+B64
+          git apply /tmp/socksdroid.patch
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: socksdroid-debug
+          path: app/build/outputs/apk/debug/*.apk
